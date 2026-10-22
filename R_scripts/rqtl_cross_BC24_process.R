@@ -139,3 +139,73 @@ SIM <- scanone(cross = cr_obj_i, pheno.col = 2, method = "hk")
 plot(SIM, col = "blue")
 
 QTLs <- summary(SIM, threshold = 2.5)
+nQTL <- nrow(QTLs)
+
+# get the effects of QTL for different individuals
+
+qtl_obj <- makeqtl(cross = cr_obj_i, chr = QTLs$chr,
+                   pos = QTLs$pos, what = "prob")
+
+fit <- fitqtl(cross = cr_obj_i, pheno.col = 2, qtl = qtl_obj,
+              formula = y ~ Q1 + Q2, method = "hk", get.ests = TRUE)
+
+# keep only the additive effects
+est_eff <- fit$ests$ests[-1][seq(1, (2*nQTL), 2)]
+
+# get the marker score at the QTL position
+
+mk_names <- find.marker(cross = cr_obj_i,
+                        chr = QTLs$chr, pos = QTLs$pos)
+
+
+geno_scores <- pull.geno(cr_obj_i)[, mk_names, drop = FALSE]
+head(geno_scores)
+
+# Convert the 1, 2, 3 genotype score into AA, AB, and BB
+
+
+
+# check the coding used in the cross object
+attr(cr_obj_i, "alleles")
+
+table(geno_scores[, 1])
+
+table(geno_scores[, 2])
+
+# 1 or AA is the recurrent parent
+# 2 or AB is the heterozygous
+# 3 or BB is the donor parent
+
+geno_labels <- c(`1` = "AA", `2` = "AB", `3` = "BB")
+
+geno_QTL <- as.data.frame(geno_scores)
+geno_QTL[] <- lapply(geno_QTL, function(x) geno_labels[as.character(x)])
+colnames(geno_QTL) <- paste0("QTL_", QTLs$chr, "_", round(QTLs$pos, 1))
+
+geno_QTL <- cbind(id = cr_obj_i$pheno$Lines, pheno = cr_obj_i$pheno[, 2], geno_QTL)
+
+head(geno_QTL)
+
+Q1_eff <- c(0, est_eff[1], 2*est_eff[1])
+Q1_eff <- Q1_eff - mean(Q1_eff)
+Q2_eff <- c(0, est_eff[2], 2*est_eff[2])
+Q2_eff <- Q2_eff - mean(Q2_eff)
+
+names(Q1_eff) <- names(Q2_eff) <- c("AA", "AB", "BB")
+
+geno_val$Q1_eff <- Q1_eff[geno_QTL$QTL_2_46.7]
+geno_val$Q2_eff <- Q2_eff[geno_QTL$QTL_6_69.2]
+
+geno_QTL <- geno_QTL |> arrange(desc(QTL_6_67.1))
+
+
+# faire la somme des effets des autres QTLs que le QTL ciblé
+# prendre la valeur absolue -> nouvelle variable 'background genetic'
+
+# ordonner le tableau avec les effets décroissants pour le QTL ciblé
+# (ici chr 6) et des effets croissants pour (de 0 à +++) pour
+# le background genetic
+
+geno_QTL <- geno_QTL |> arrange(desc(QTL_6_67.1), gen_background)
+
+
