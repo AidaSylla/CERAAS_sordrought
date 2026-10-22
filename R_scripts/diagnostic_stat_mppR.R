@@ -22,7 +22,9 @@ Q_sel <- QTL_proc$QTL
 
 # form a data frame object with pheno and ABH marker information
 
+
 #mppData = mppData
+#mppData = subset(mppData, mk.list = sample(1:nrow(mppData$map), 50))
 #QTL = Q_sel
 #Qpos = 1
 #trait = "ULA"
@@ -118,6 +120,7 @@ R2 <- QTL_proc$R2$part.adj.R2.diff[Qpos]
 # Constrasting individual selection ...
 data_QTL <- Q_diag$data
 
+<<<<<<< HEAD
 #----
 
 
@@ -252,3 +255,24 @@ write.csv(data_QTL, file = "./Results/Demande_Evaporative_2026/data_QTL_Genotype
 
 
 
+=======
+# distribution of QTL effects on individuals
+
+# QTL detection
+data("mppData")
+sim <- mpp_SIM(mppData = mppData, Q.eff = "par")
+QTL <- QTL_select(sim)
+
+# Calculate the QTL effects
+Qeff <- QTL_gen_effects(mppData = mppData, QTL = QTL, Q.eff = "par")
+
+Qeff$tab.Qeff
+
+Qeff$Qeff$Q1
+
+# format the effects
+
+# Get the genotype score at the QTL effect
+
+# project the effects given matrix ...
+>>>>>>> f87ebf570134c60511671212366e8060e9191058

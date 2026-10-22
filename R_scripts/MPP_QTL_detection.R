@@ -238,10 +238,10 @@ qtl_pos <- QTL$pos.cM
 chr_prof <- subset(CIM, chr == qtl_chr)
 
 # Trouver LOD max proche du QTL
-LODmax <- max(chr_prof$log10pval[abs(chr_prof$pos.cM - qtl_pos) < 1])  # ±1 cM autour du QTL
+LODmax <- max(chr_prof$log10pval[abs(chr_prof$pos.cM - qtl_pos) < 1.5])  # ±1 cM autour du QTL
 
 # Définir le seuil pour IC 1-LOD
-LOD_IC <- LODmax - 1
+LOD_IC <- LODmax - 1.5
 
 # Positions où LOD >= LOD_IC
 positions_IC <- chr_prof$pos.cM[chr_prof$log10pval >= LOD_IC]
@@ -252,6 +252,138 @@ IC_right <- max(positions_IC)
 
 IC <- data.frame(chr = qtl_chr, QTL_pos = qtl_pos, left = IC_left, right = IC_right)
 IC
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#SCRIPT DIAGNOSTIC POUR LES EFFETS DES QTLs
+
+library(mppR)
+library(ggplot2)
+library(dplyr)
+
+load(file = "data/mppData/mppData.RData")
+trait <- "angle"
+thr_95 <- readRDS("results/seuil_perm_1000_angle_95.rds")
+thr_95
+
+dir.create("./results/angle_effet_en_pourcentage", recursive = TRUE, showWarnings = FALSE)
+
+QTL_proc <- mpp_proc(mppData = mppData, trait = trait, Q.eff = "par",
+                     thre.cof = thr_95, thre.QTL = thr_95,
+                     CI = TRUE, drop = 1.5,
+                     output.loc = "./results/angle_effet_en_pourcentage")
+
+# Save
+save(QTL_proc, file = "./results/angle_effet_en_pourcentage/QTL_proc_angle_perm.RData")
+
+Q_sel <- QTL_proc$QTL
+Qpos <- 1
+
+QTLeffect_diagnostics <- function(mppData, trait = 1, QTL, Qpos = 1){
+  pheno <- mppData$pheno
+  if(is.numeric(trait)){
+    trait_id <- colnames(pheno)[trait]
+  } else if (is.character(trait)){
+    if(!(trait %in% colnames(pheno))){
+      stop(paste('trait must be one of:', paste(colnames(pheno), collapse = ", ")))
+    } else{
+      trait_id <- trait
+    }
+  }
+  
+  Q_i <- QTL[Qpos, ]
+  d_geno <- mppData$geno.IBD$geno[[Q_i$chr]]
+  mk_pos <- which(names(d_geno$map) == Q_i$mk.names)
+  
+  IBD_proba <- d_geno$prob[, mk_pos, ]
+  geno <- rep(NA, nrow(IBD_proba))
+  for(i in 1:nrow(IBD_proba)){
+    geno[i] <- colnames(IBD_proba)[which.max(IBD_proba[i, ])]
+  }
+  
+  cr_names <- paste(mppData$par.per.cross[, 2], "x", mppData$par.per.cross[, 3])
+  names(cr_names) <- mppData$par.per.cross[, 1]
+  cross_par_id <- cr_names[mppData$cross.ind]
+  
+  d_plot <- data.frame(cross = mppData$cross.ind,
+                       cross_par_id = cross_par_id,
+                       geno = geno,
+                       pheno = pheno[, trait_id])
+  
+  d_plot <- d_plot[!is.na(d_plot$pheno), ]
+  
+  p_title <- paste0("Genotype distribution plot - ", trait_id)
+  p <- ggplot(d_plot, aes(x = geno, y = pheno)) +
+    geom_point() +
+    geom_smooth(method = "lm", aes(group = 1)) +
+    facet_wrap(~ cross_par_id) + ggtitle(p_title)
+  
+  N_ind_cat <- d_plot |> group_by(cross, cross_par_id, geno) |>
+    summarise(N = length(pheno), trait_av = mean(pheno), .groups = "drop_last")
+  
+  rownames(Q_i) <- NULL
+  data <- data.frame(Q_i, d_plot)
+  
+  return(list(plot = p, data = data, N_ind_cat = N_ind_cat))
+}
+
+Q_diag <- QTLeffect_diagnostics(mppData = mppData, QTL = Q_sel, Qpos = Qpos, trait = trait)
+Q_diag$plot
+Q_diag$N_ind_cat
+
+# Effect value
+par_names <- rownames(QTL_proc$QTL.effects[[1]][[Qpos]])
+Qeff <- QTL_proc$QTL.effects[[1]][[Qpos]]$Effect
+names(Qeff) <- par_names
+Qeff
+
+# % valeur moyenne du trait
+trait_av <- mean(mppData$pheno[, trait], na.rm = TRUE)
+(Qeff / trait_av) * 100
+
+# R2
+R2 <- QTL_proc$R2$part.adj.R2.diff[Qpos]
+R2
+
+##############################################################################
+# Intervalle de confiance + marqueurs -----------------------------------------
+##############################################################################
+
+names(QTL_proc)              # vérifier le nom exact du champ CI chez vous
+QTL_CI_i <- QTL_proc$QTL.CI[[Qpos]]
+QTL_CI_i
+
+# Sauvegarde
+data_QTL <- Q_diag$data
+write.csv(data_QTL,
+          file = paste0("./results/angle_effet_en_pourcentage/data_QTL_Genotype_angle_Qpos", Qpos, ".csv"),
+          row.names = FALSE)
+
+write.csv(QTL_CI_i,
+          file = paste0("./results/angle_effet_en_pourcentage/CI_markers_angle_Qpos", Qpos, ".csv"),
+          row.names = FALSE)
+
+
+
+
+
 
 
 
@@ -438,10 +570,10 @@ qtl_pos <- QTL$pos.cM
 chr_prof <- subset(CIM, chr == qtl_chr)
 
 # Trouver LOD max proche du QTL
-LODmax <- max(chr_prof$log10pval[abs(chr_prof$pos.cM - qtl_pos) < 1])  # ±1 cM autour du QTL
+LODmax <- max(chr_prof$log10pval[abs(chr_prof$pos.cM - qtl_pos) < 1.5])  # ±1 cM autour du QTL
 
 # Définir le seuil pour IC 1-LOD
-LOD_IC <- LODmax - 1
+LOD_IC <- LODmax - 1.5
 
 # Positions où LOD >= LOD_IC
 positions_IC <- chr_prof$pos.cM[chr_prof$log10pval >= LOD_IC]
