@@ -1,8 +1,11 @@
-.Rproj.user
+Rproj.user
 .Rhistory
 .RData
 .Ruserdata
-/data
+/data/geno
+/data/map
+/data/mppData
+/data/par_per_cross
 /output
 /output_Aida
 /output_Aida_all_snps
