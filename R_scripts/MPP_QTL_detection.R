@@ -145,6 +145,7 @@ SIM <- mpp_SIM(mppData = mppData, trait = "angle", Q.eff = "par",
 plot(SIM)
 plot(SIM, gen.eff = TRUE, Q.eff = "par", mppData = mppData)
 
+
 # SIM seuil Permitation 1000
 QTL <- QTL_select(
   Qprof = SIM,
